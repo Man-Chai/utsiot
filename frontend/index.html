@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Monitoring Hidroponik</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Menggunakan font Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto p-4 sm:p-8">
+        <!-- HEADER -->
+        <header class="text-center py-6 mb-8 bg-white shadow-lg rounded-xl">
+            <h1 class="text-3xl font-extrabold text-green-700">Sistem Monitoring Hidroponik</h1>
+            <p class="text-gray-500 mt-1">Status API: <span id="api-status" class="font-semibold text-red-500">Menghubungkan...</span></p>
+        </header>
+
+        <!-- SUMMARY CARDS -->
+        <section id="summary-section" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <!-- Suhu Card -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-red-500">
+                <h2 class="text-xl font-bold text-red-500 mb-2">Suhu (<span id="avg-suhu">--</span> °C)</h2>
+                <div class="text-gray-600 space-y-1 text-sm">
+                    <p>Maksimum: <span id="max-suhu" class="font-medium">--</span> °C</p>
+                    <p>Minimum: <span id="min-suhu" class="font-medium">--</span> °C</p>
+                </div>
+            </div>
+
+            <!-- Kelembaban Card -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-blue-500">
+                <h2 class="text-xl font-bold text-blue-500 mb-2">Kelembaban (<span id="avg-humidity">--</span> %)</h2>
+                <div class="text-gray-600 space-y-1 text-sm">
+                    <p>Maksimum: <span id="max-humidity" class="font-medium">--</span> %</p>
+                    <p>Minimum: <span id="min-humidity" class="font-medium">--</span> %</p>
+                </div>
+            </div>
+
+            <!-- Cahaya (Lux) Card -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-yellow-500">
+                <h2 class="text-xl font-bold text-yellow-500 mb-2">Intensitas Cahaya (<span id="avg-lux">--</span> Lux)</h2>
+                <div class="text-gray-600 space-y-1 text-sm">
+                    <p>Maksimum: <span id="max-lux" class="font-medium">--</span> Lux</p>
+                    <p>Minimum: <span id="min-lux" class="font-medium">--</span> Lux</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- RECENT DATA TABLE -->
+        <section class="bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">5 Data Terbaru</h2>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Waktu</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Suhu (°C)</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelembaban (%)</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cahaya (Lux)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Data akan dimasukkan di sini oleh JavaScript -->
+                        <tr>
+                            <td colspan="4" class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">Memuat data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Status Message Box -->
+        <div id="status-message" class="fixed bottom-4 right-4 p-3 bg-red-100 border-l-4 border-red-500 text-red-700 rounded-md shadow-lg hidden" role="alert">
+            <p class="font-bold">Error Koneksi!</p>
+            <p>Gagal terhubung ke API (Pastikan server Flask berjalan).</p>
+        </div>
+    </div>
+
+    <script>
+        // URL API Anda
+        const API_BASE_URL = 'http://localhost:5000'; 
+        const statusElement = document.getElementById('api-status');
+        const dataBody = document.getElementById('data-body');
+        const messageBox = document.getElementById('status-message');
+
+        // Fungsi untuk menampilkan pesan error
+        function showMessage(type, message) {
+            messageBox.innerHTML = `<p class="font-bold">${type}!</p><p>${message}</p>`;
+            if (type === 'Error Koneksi') {
+                messageBox.className = "fixed bottom-4 right-4 p-3 bg-red-100 border-l-4 border-red-500 text-red-700 rounded-md shadow-lg block";
+                statusElement.textContent = "Gagal Terhubung";
+                statusElement.classList.replace('text-green-500', 'text-red-500');
+            } else if (type === 'Success') {
+                messageBox.classList.add('hidden');
+                statusElement.textContent = "Berhasil Terhubung";
+                statusElement.classList.replace('text-red-500', 'text-green-500');
+            }
+        }
+
+        // 1. Ambil data ringkasan (Summary)
+        async function fetchSummary() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/summary`);
+                if (!response.ok) throw new Error('Gagal mengambil summary');
+                
+                const summary = await response.json();
+                
+                document.getElementById('avg-suhu').textContent = summary.avg_suhu || '--';
+                document.getElementById('max-suhu').textContent = summary.max_suhu || '--';
+                document.getElementById('min-suhu').textContent = summary.min_suhu || '--';
+                
+                document.getElementById('avg-humidity').textContent = summary.avg_humidity || '--';
+                document.getElementById('max-humidity').textContent = summary.max_humidity || '--';
+                document.getElementById('min-humidity').textContent = summary.min_humidity || '--';
+                
+                document.getElementById('avg-lux').textContent = summary.avg_lux || '--';
+                document.getElementById('max-lux').textContent = summary.max_lux || '--';
+                document.getElementById('min-lux').textContent = summary.min_lux || '--';
+
+                showMessage('Success', 'Data ringkasan dimuat.');
+
+            } catch (error) {
+                console.error("Error fetching summary:", error);
+                showMessage('Error Koneksi', 'Gagal memuat ringkasan data.');
+            }
+        }
+
+        // 2. Ambil data sensor terbaru (History)
+        async function fetchSensorData() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/data_sensor`);
+                if (!response.ok) throw new Error('Gagal mengambil data sensor');
+                
+                const data = await response.json();
+                
+                dataBody.innerHTML = ''; // Kosongkan tabel
+                
+                if (data.length === 0) {
+                    dataBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">Belum ada data sensor.</td></tr>`;
+                    return;
+                }
+
+                // Tampilkan hanya 5 data terbaru
+                data.slice(0, 5).forEach(item => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-100 transition duration-150';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${item.timestamp}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.suhu.toFixed(2)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.humidity.toFixed(2)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.lux.toFixed(2)}</td>
+                    `;
+                    dataBody.appendChild(row);
+                });
+
+            } catch (error) {
+                console.error("Error fetching sensor data:", error);
+                showMessage('Error Koneksi', 'Gagal memuat data sensor terbaru.');
+                dataBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 whitespace-nowrap text-sm text-red-500 text-center">Gagal memuat data dari server.</td></tr>`;
+            }
+        }
+
+        // Fungsi inisialisasi dan refresh data
+        function initializeDashboard() {
+            fetchSummary();
+            fetchSensorData();
+            // Refresh data setiap 5 detik (simulasi real-time)
+            setInterval(() => {
+                fetchSummary();
+                fetchSensorData();
+            }, 5000); 
+        }
+
+        // Mulai dashboard saat halaman dimuat
+        window.onload = initializeDashboard;
+
+    </script>
+</body>
+</html>
